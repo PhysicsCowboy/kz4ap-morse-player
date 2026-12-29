@@ -6,6 +6,8 @@ as Morse at the speed you choose, highlights each word as it is sent, and rememb
 It is meant for people who already copy Morse by ear and want something longer to listen to. It does not
 teach the code.
 
+**[Download the latest version](https://github.com/PhysicsCowboy/kz4ap-morse-player/releases/latest)** (Android APK)
+
 ## Features
 
 - **EPUB and plain text.** You choose which chapters to include. Copy-protected EPUBs cannot be opened.
