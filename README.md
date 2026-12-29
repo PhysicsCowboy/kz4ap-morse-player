@@ -8,6 +8,10 @@ teach the code.
 
 **[Download the latest version](https://github.com/PhysicsCowboy/kz4ap-morse-player/releases/latest)** (Android APK)
 
+<img src="docs/images/original.png" width="270" alt="The player showing the book's original text, with the current word and letter highlighted"> <img src="docs/images/as-sent.png" width="270" alt="The same page as it is sent in Morse, in capitals and with some words abbreviated">
+
+*The same page as the original text (left) and as it is sent, with abbreviations (right).*
+
 ## Features
 
 - **EPUB and plain text.** You choose which chapters to include. Copy-protected EPUBs cannot be opened.
