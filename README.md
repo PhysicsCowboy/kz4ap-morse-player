@@ -35,3 +35,7 @@ deletes the books and places.
 
 - `core/`: plain Kotlin, no Android. Import, character substitution, abbreviations, sequencing, timing, tone.
 - `app/`: storage, audio output, text-to-speech, media controls, screens.
+
+## License
+
+GPL-3.0-or-later; see `LICENSE`.
