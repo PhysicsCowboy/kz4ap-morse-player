@@ -1,5 +1,6 @@
 package kz4ap.morseplayer.ui
 
+import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,3 +49,5 @@ fun Page(
 fun IconAction(icon: Int, label: String, onClick: () -> Unit) {
     IconButton(onClick) { Icon(painterResource(icon), label) }
 }
+
+fun appVersion(context: Context): String = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()

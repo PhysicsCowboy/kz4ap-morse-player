@@ -23,7 +23,11 @@ teach the code.
 
 ## Installing
 
-There is no ready-made download yet, so you need to [build it](#building). It runs on Android 8 or later.
+Morse Player is not in the Play Store. Download the APK from the
+[Releases page](https://github.com/PhysicsCowboy/kz4ap-morse-player/releases) on your phone and open it. Android will ask you to
+allow installing apps from your browser or file manager, and may warn that the app is unknown.
+
+It is made for Android 8 or later, but has been tested mainly on Android 16.
 
 ## Using it
 
@@ -52,8 +56,8 @@ You need the Android SDK and a JDK. Android Studio includes both; to build from 
     ./gradlew :app:assembleRelease    # writes app/build/outputs/apk/release/app-release.apk
     ./gradlew :core:test              # runs the tests; no phone needed
 
-The APK is signed with your own computer's debug key. Android will not install it over a copy built on another
-computer, and uninstalling that copy deletes its books and places.
+An APK you build is signed with your own computer's debug key, so Android will not install it over the published one.
+Uninstalling that one first deletes its books and places.
 
 The code is in two parts: `core/` turns a book into Morse and has no Android code, and `app/` is the player.
 [docs/DESIGN.md](docs/DESIGN.md) explains how it works in detail.

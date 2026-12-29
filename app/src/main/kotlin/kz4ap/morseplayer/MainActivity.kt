@@ -21,13 +21,14 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import kz4ap.morseplayer.ui.AbbreviationsScreen
+import kz4ap.morseplayer.ui.AboutScreen
 import kz4ap.morseplayer.ui.CharactersScreen
 import kz4ap.morseplayer.ui.LibraryScreen
 import kz4ap.morseplayer.ui.PlayerScreen
 import kz4ap.morseplayer.ui.SettingsScreen
 import kz4ap.morseplayer.ui.VoiceScreen
 
-enum class Screen { LIBRARY, PLAYER, SETTINGS, ABBREVIATIONS, CHARACTERS, VOICE }
+enum class Screen { LIBRARY, PLAYER, SETTINGS, ABBREVIATIONS, CHARACTERS, VOICE, ABOUT }
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as MorseApp
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity() {
         var beforeSettings by rememberSaveable { mutableStateOf(Screen.LIBRARY) }
         val back = {
             screen = when (screen) {
-                Screen.ABBREVIATIONS, Screen.CHARACTERS, Screen.VOICE -> Screen.SETTINGS
+                Screen.ABBREVIATIONS, Screen.CHARACTERS, Screen.VOICE, Screen.ABOUT -> Screen.SETTINGS
                 Screen.SETTINGS -> beforeSettings
                 else -> Screen.LIBRARY
             }
@@ -66,10 +67,12 @@ class MainActivity : ComponentActivity() {
                 app, onBack = back,
                 onAbbreviations = { screen = Screen.ABBREVIATIONS }, onCharacters = { screen = Screen.CHARACTERS },
                 onVoice = { screen = Screen.VOICE },
+                onAbout = { screen = Screen.ABOUT },
             )
             Screen.ABBREVIATIONS -> AbbreviationsScreen(app, onBack = back)
             Screen.CHARACTERS -> CharactersScreen(app, onBack = back)
             Screen.VOICE -> VoiceScreen(app, onBack = back)
+            Screen.ABOUT -> AboutScreen(onBack = back)
         }
     }
 

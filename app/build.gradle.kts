@@ -16,15 +16,25 @@ android {
         applicationId = "kz4ap.morseplayer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
+    }
+
+    // The published app's key is kept outside the project. Without it, the build uses this computer's debug key.
+    val keyFile = providers.gradleProperty("morsePlayerKeystore").orNull
+    if (keyFile != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keyFile)
+            storePassword = providers.gradleProperty("morsePlayerKeystorePassword").get()
+            keyAlias = "morse-player"
+            keyPassword = storePassword
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with this machine's debug key so the APK can be installed directly.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keyFile != null) "release" else "debug")
         }
     }
 

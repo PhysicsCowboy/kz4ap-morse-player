@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,7 +49,7 @@ import kz4ap.morseplayer.MorseApp
 import kz4ap.morseplayer.Settings
 
 @Composable
-fun SettingsScreen(app: MorseApp, onBack: () -> Unit, onAbbreviations: () -> Unit, onCharacters: () -> Unit, onVoice: () -> Unit) {
+fun SettingsScreen(app: MorseApp, onBack: () -> Unit, onAbbreviations: () -> Unit, onCharacters: () -> Unit, onVoice: () -> Unit, onAbout: () -> Unit) {
     val s by app.settings.flow.collectAsStateWithLifecycle()
     val state by app.engine.state.collectAsStateWithLifecycle()
     val abbreviations by app.library.abbreviations.collectAsStateWithLifecycle()
@@ -83,6 +84,9 @@ fun SettingsScreen(app: MorseApp, onBack: () -> Unit, onAbbreviations: () -> Uni
             NumberRow("Tone", "Hz", s.toneHz.toDouble(), 200.0..1500.0, 0) { v -> set { it.copy(toneHz = v.toInt()) } }
             SliderRow("Rise and fall time", "%.1f ms".format(s.riseMs), s.riseMs, 1.0..10.0, 17) { v -> set { it.copy(riseMs = (v * 2).roundToInt() / 2.0) } }
             SliderRow("Text size", "${s.textSize}", s.textSize.toDouble(), 12.0..40.0, 27) { v -> set { it.copy(textSize = v.roundToInt()) } }
+
+            Heading("About")
+            LinkRow("About and licenses", "Version ${appVersion(LocalContext.current)}", onAbout, "Open")
         }
     }
 }
@@ -222,9 +226,9 @@ private fun MarkRow(value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun LinkRow(title: String, about: String, onClick: () -> Unit) = ListItem(
+private fun LinkRow(title: String, about: String, onClick: () -> Unit, action: String = "Edit") = ListItem(
     headlineContent = { Text(title) },
     supportingContent = { Text(about) },
-    trailingContent = { Text("Edit", color = MaterialTheme.colorScheme.primary) },
+    trailingContent = { Text(action, color = MaterialTheme.colorScheme.primary) },
     modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
 )
