@@ -6,8 +6,8 @@ import java.util.Locale
 data class Abbreviation(val phrase: String, val short: String, val probability: Double? = null)
 
 /**
- * The abbreviation list. The file format is MorseAbbreviations.txt's (phrase, tab, abbreviation),
- * with an optional third column holding a probability for that entry alone.
+ * The abbreviation list. Each line of its file is a phrase, a tab and the abbreviation, with an
+ * optional third column holding a probability for that entry alone.
  */
 class Abbreviations(val entries: List<Abbreviation>) {
     // Candidates by first word, longest first, so list order never matters.

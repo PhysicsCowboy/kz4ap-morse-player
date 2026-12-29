@@ -15,7 +15,7 @@ object MorseCode {
         '\'' to ".----.", '-' to "-....-", '/' to "-..-.", '(' to "-.--.",
         ')' to "-.--.-", '"' to ".-..-.", '=' to "-...-", '+' to ".-.-.",
         '@' to ".--.-.",
-        // Not in ITU-R M.1677-1, but in common use and in gus_morse.
+        // Not in ITU-R M.1677-1, but in common use.
         ';' to "-.-.-.", '!' to "-.-.--", '_' to "..--.-", '$' to "...-..-",
     )
 

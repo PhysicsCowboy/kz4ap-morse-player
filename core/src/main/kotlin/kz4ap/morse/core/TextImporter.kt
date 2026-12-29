@@ -65,7 +65,7 @@ object TextImporter {
     }
 
     /**
-     * Rebuilds paragraphs in PDF or OCR text, by OCRClean.py's rules: a line ending in closing
+     * Rebuilds paragraphs in PDF or OCR text: a line ending in closing
      * punctuation ends a paragraph, blank lines do too, and other line ends become spaces. A word
      * hyphenated across lines is rejoined if the joined form occurs elsewhere in the same text.
      */

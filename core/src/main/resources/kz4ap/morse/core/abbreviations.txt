@@ -1,5 +1,5 @@
 #Separate phrases from their abbreviations with a single tab character
-#Multi-word phrases must be replaced first to avoid replacing their individual words by mistake. Similarly, three-word phrases must appear before two-word phrases. And contractions or other words with apostrophes, hypens, etc. must be similarly considered.
+#The longest phrase that matches is tried first, so the order of the lines does not matter.
 BACK TO YOU	BTU
 BE SEEING YOU	BCNU
 SEE YOU AGAIN	CUAGN
