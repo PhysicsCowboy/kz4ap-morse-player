@@ -29,6 +29,10 @@ allow installing apps from your browser or file manager, and may warn that the a
 
 It is made for Android 8 or later, but has been tested mainly on Android 16.
 
+If Android's warnings or waiting period keep you from installing this, please
+[open an issue](https://github.com/PhysicsCowboy/kz4ap-morse-player/issues). If enough people run into it, I'll register the
+app with Google.
+
 ## Using it
 
 1. Tap **Add book** and pick a file. Check the list of sections, then open the book.
