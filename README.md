@@ -15,7 +15,7 @@ teach the code.
 - **Go back and hear it again.** The back button repeats the last few words. Double-tap it to have them read
   aloud in a normal voice, so you can check your copy without looking.
 - **Abbreviations.** Common words can be shortened the way operators do (AND to ES, YOU to U). You can edit the
-  list and set how often abbreviations are used, or turn them off.
+  list and set how often abbreviations are used, from never to always.
 - **Accents and symbols** are converted to characters that Morse has. That list can be edited too.
 - **Footnotes and endnotes** can be sent where they occur, marked with a short signal, or left out.
 - **Search** for any phrase and play from there.
@@ -28,7 +28,8 @@ There is no ready-made download yet, so you need to [build it](#building). It ru
 ## Using it
 
 1. Tap **Add book** and pick a file. Check the list of sections, then open the book.
-2. Set your speed in **Settings**. It starts at 20 wpm, with about half of the possible abbreviations used.
+2. Set your speed in **Settings**. It starts at 20 wpm. Each time a word could be abbreviated,
+   there is a 50% chance that it is; you can change that too.
 3. Press play.
 
 While listening:
