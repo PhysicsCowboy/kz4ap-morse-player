@@ -21,15 +21,17 @@ class MorseSynth(
     private var clock = 0.0
     private var written = 0L
 
-    fun render(pattern: String, gapUnits: Double, unitSeconds: Double): ShortArray {
+    /** [gapUnitSeconds] is the unit for the gap after the character, which Farnsworth timing makes longer. */
+    fun render(pattern: String, gapUnits: Double, unitSeconds: Double, gapUnitSeconds: Double = unitSeconds): ShortArray {
         val unit = unitSeconds * sampleRate
-        val out = ShortArray((clock + (Timing.patternUnits(pattern) + gapUnits) * unit).roundToLong().minus(written).toInt())
+        val gap = gapUnits * gapUnitSeconds * sampleRate
+        val out = ShortArray((clock + Timing.patternUnits(pattern) * unit + gap).roundToLong().minus(written).toInt())
         // An edge longer than a dit would never reach full amplitude.
         val rise = min(riseSeconds * sampleRate, unit)
         pattern.forEachIndexed { n, element ->
             val length = if (element == '-') 3 * unit else unit
             mark(out, clock, length, rise)
-            clock += length + (if (n < pattern.length - 1) Timing.ELEMENT_GAP else gapUnits) * unit
+            clock += length + if (n < pattern.length - 1) Timing.ELEMENT_GAP * unit else gap
         }
         written += out.size
         return out

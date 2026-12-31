@@ -16,6 +16,7 @@ teach the code.
 
 - **EPUB and plain text.** You choose which chapters to include. Copy-protected EPUBs cannot be opened.
 - **Standard (PARIS) timing** from 5 to 150 wpm, with adjustable tone and rise time.
+- **Farnsworth spacing** for those still building up speed: fast characters with longer gaps between them.
 - **Constant or rising speed.** The speed stays put unless you ask for a slow increase, such as 0.01 wpm every
   few minutes.
 - **Go back and hear it again.** The back button repeats the last few words. Double-tap it to have them read
@@ -44,6 +45,7 @@ app with Google.
 1. Tap **Add book** and pick a file. Check the list of sections, then open the book.
 2. Set your speed in **Settings**. It starts at 20 wpm. Each time a word could be abbreviated,
    there is a 50% chance that it is; you can change that too.
+   If you are newer to Morse, turn on **Farnsworth spacing**, and set the chance of abbreviating to 0.
 3. Press play.
 
 While listening:

@@ -15,6 +15,8 @@ class MorseItem(
 ) {
     /** Total length in dit units, including the trailing gap. */
     val units: Double get() = Timing.patternUnits(pattern) + gapUnits
+
+    fun seconds(unitSeconds: Double, gapUnitSeconds: Double): Double = Timing.patternUnits(pattern) * unitSeconds + gapUnits * gapUnitSeconds
 }
 
 /** Standard (PARIS) timing. "PARIS" plus its word space is 50 units, so one unit is 1.2/wpm seconds. */
@@ -24,6 +26,14 @@ object Timing {
     const val WORD_GAP = 7.0
 
     fun unitSeconds(wpm: Double): Double = 1.2 / wpm
+
+    /**
+     * Farnsworth timing by the ARRL standard (QEX, April 1990): characters at [characterWpm], with the gaps
+     * between characters and words stretched so that PARIS still takes 60/[wpm] seconds. PARIS has 31 units inside
+     * its characters and 19 in the gaps. This is the length of one of those 19; without Farnsworth it is an ordinary unit.
+     */
+    fun gapUnitSeconds(wpm: Double, characterWpm: Double): Double =
+        if (characterWpm <= wpm) unitSeconds(wpm) else (60 / wpm - 31 * unitSeconds(characterWpm)) / 19
 
     fun patternUnits(pattern: String): Double =
         pattern.sumOf { if (it == '-') 3.0 else 1.0 } + (pattern.length - 1) * ELEMENT_GAP

@@ -48,6 +48,9 @@ data class Settings(
     val wpm: Double = 20.0,
     val rampStep: Double = 0.0,
     val rampMinutes: Double = 6.5,
+    /** Send characters at [characterWpm] and stretch the gaps between them, so that the overall speed is still [wpm]. */
+    val farnsworth: Boolean = false,
+    val characterWpm: Double = 20.0,
     val toneHz: Int = 600,
     val riseMs: Double = 4.0,
     val backChars: Int = 40,

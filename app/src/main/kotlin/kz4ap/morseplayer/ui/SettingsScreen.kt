@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 import kz4ap.morse.core.MAX_WPM
 import kz4ap.morse.core.MIN_WPM
 import kz4ap.morse.core.MorseCode
+import kz4ap.morse.core.Timing
 import kz4ap.morseplayer.MorseApp
 import kz4ap.morseplayer.Settings
 
@@ -59,7 +60,11 @@ fun SettingsScreen(app: MorseApp, onBack: () -> Unit, onAbbreviations: () -> Uni
     Page("Settings", onBack) { padding ->
         Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Heading("Speed")
-            NumberRow("Speed now", "wpm, PARIS timing", state.wpm, MIN_WPM..MAX_WPM, 2) { app.engine.setSpeed(it) }
+            NumberRow("Speed now", if (s.farnsworth) "wpm overall, PARIS timing" else "wpm, PARIS timing", state.wpm, MIN_WPM..MAX_WPM, 2) { app.engine.setSpeed(it) }
+            SwitchRow("Farnsworth spacing", "Faster characters with longer gaps between them, for building up speed", s.farnsworth) { v -> set { it.copy(farnsworth = v) } }
+            if (s.farnsworth) {
+                NumberRow("Character speed", farnsworthSummary(state.wpm, s.characterWpm), s.characterWpm, MIN_WPM..MAX_WPM, 2) { v -> set { it.copy(characterWpm = v) } }
+            }
             RampRow(s.rampStep, s.rampMinutes) { step, minutes -> set { it.copy(rampStep = step ?: it.rampStep, rampMinutes = minutes ?: it.rampMinutes) } }
 
             Heading("Back and forward")
@@ -159,6 +164,12 @@ private fun RampRow(step: Double, minutes: Double, onChange: (step: Double?, min
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+private fun farnsworthSummary(wpm: Double, characterWpm: Double): String {
+    if (characterWpm <= wpm) return "wpm. No effect now, because the overall speed is already this fast. Raise this or lower \"Speed now\"."
+    val stretch = Timing.gapUnitSeconds(wpm, characterWpm) / Timing.unitSeconds(characterWpm)
+    return "wpm. The gaps between letters and words are %.1f times the usual length for this speed.".format(stretch)
 }
 
 private fun rampSummary(step: Double, minutes: Double): String {

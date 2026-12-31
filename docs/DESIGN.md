@@ -26,9 +26,23 @@ times a minute):
     dit 1, dah 3, gap inside a character 1, between characters 3, between words 7
 
 The synthesizer keeps one fractional sample clock for a whole session, so rounding does not
-accumulate. `PlaybackTest` measures the rendered audio at half amplitude at 20, 53.1 and 60.5 wpm.
+accumulate. `PlaybackTest` measures the rendered audio at half amplitude at 20, 53.1 and 60.5 wpm, and with
+Farnsworth spacing at 10 wpm overall with 20 wpm characters and at 13 with 25.
 
 Some other Morse programs do not use exact PARIS timing, so the same number can sound faster or slower here.
+
+### Farnsworth spacing
+
+Off by default. It follows the ARRL timing standard (Jon Bloom, KE3Z, QEX, April 1990,
+http://www.arrl.org/files/file/Technology/x9004008.pdf). The listener sets an overall speed `s` and a faster character
+speed `c`. PARIS has 31 units inside its characters and 19 in the gaps between characters and words, so (**derived**)
+
+    unit inside characters = 1.2 / c seconds
+    unit in the gaps       = (60 / s - 31 x 1.2 / c) / 19 seconds
+
+PARIS then still takes 60 / s seconds, and the character and word gaps keep their 3 : 7 ratio. If `c` is not above `s`, timing
+is standard. So as the overall speed rises, by hand or by the slow increase, the gaps shrink to normal and the
+two meet. The pause after a BT stretches like any other gap. The default `c` of 20 wpm is a **heuristic**; ARRL has used 18 and 15.
 
 ### Tone
 
@@ -193,4 +207,4 @@ from there on, text counts as new for the speed increase.
 
 ## Not included
 
-Farnsworth or extra word spacing, code practice exercises, and Morse letters outside English.
+Extra word spacing on its own, code practice exercises, and Morse letters outside English.

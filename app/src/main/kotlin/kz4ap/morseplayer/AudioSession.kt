@@ -129,12 +129,14 @@ class AudioSession(
                 t.setBufferSizeInFrames(t.bufferCapacityInFrames)
                 filling = true
             }
-            val unit = Timing.unitSeconds(speed)
+            val characterWpm = if (settings.farnsworth) maxOf(settings.characterWpm, speed) else speed
+            val unit = Timing.unitSeconds(characterWpm)
+            val gapUnit = Timing.gapUnitSeconds(speed, characterWpm)
             if (item.srcStart >= rampFrom) {
-                speed = rampedWpm(speed, item.units * unit, settings.rampStep, settings.rampMinutes)
+                speed = rampedWpm(speed, item.seconds(unit, gapUnit), settings.rampStep, settings.rampMinutes)
             }
             synchronized(marks) { marks.addLast(Mark(frame, item, speed)) }
-            frame += write(t, synth.render(item.pattern, item.gapUnits, unit))
+            frame += write(t, synth.render(item.pattern, item.gapUnits, unit, gapUnit))
         }
         if (stopped) return
         // Push the last sounds through, then wait until they have been heard.

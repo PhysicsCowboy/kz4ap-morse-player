@@ -16,8 +16,8 @@ android {
         applicationId = "kz4ap.morseplayer"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
     }
 
     // The published app's key is kept outside the project. Without it, the build uses this computer's debug key.

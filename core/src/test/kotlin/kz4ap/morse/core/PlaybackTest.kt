@@ -44,15 +44,27 @@ class PlaybackTest {
         assertEquals(60.0, 50 * 53.5 * Timing.unitSeconds(53.5), 1e-9)
     }
 
+    @Test
+    fun farnsworthKeepsTheOverallSpeed() {
+        for ((wpm, characterWpm) in listOf(5.0 to 18.0, 10.0 to 20.0, 19.9 to 20.0, 20.0 to 20.0)) {
+            val paris = items(script("PARIS")).sumOf { it.seconds(Timing.unitSeconds(characterWpm), Timing.gapUnitSeconds(wpm, characterWpm)) }
+            assertEquals(60.0, paris * wpm, 1e-9)
+        }
+        // The standard's own formula, for 5/18: ta = (60c - 37.2s) / sc, and a character gap is 3ta/19.
+        assertEquals((60 * 18 - 37.2 * 5) / (5 * 18) * 3 / 19, 3 * Timing.gapUnitSeconds(5.0, 18.0), 1e-9)
+        assertEquals(Timing.unitSeconds(25.0), Timing.gapUnitSeconds(25.0, 20.0), 1e-12)
+    }
+
     /** Measures marks and gaps in the rendered audio at half amplitude, as an ear or a scope would. */
     @Test
     fun audioHasParisTiming() {
         val rate = 48000
-        for (wpm in listOf(20.0, 53.1, 60.5)) {
+        for ((wpm, characterWpm) in listOf(20.0 to 20.0, 53.1 to 53.1, 60.5 to 60.5, 10.0 to 20.0, 13.0 to 25.0)) {
             val synth = MorseSynth(rate, 600.0, 0.004, 0.5)
-            val unit = Timing.unitSeconds(wpm)
-            val audio = items(script("PARIS PARIS\n\nPARIS")).flatMap { synth.render(it.pattern, it.gapUnits, unit).asIterable() }
-            assertEquals(150 * unit + (13 + 7) * unit, audio.size.toDouble() / rate, 1.0 / rate)
+            val unit = Timing.unitSeconds(characterWpm)
+            val gapUnit = Timing.gapUnitSeconds(wpm, characterWpm)
+            val audio = items(script("PARIS PARIS\n\nPARIS")).flatMap { synth.render(it.pattern, it.gapUnits, unit, gapUnit).asIterable() }
+            assertEquals(3 * 60 / wpm + 13 * unit + 7 * gapUnit, audio.size.toDouble() / rate, 1.0 / rate)
 
             // Envelope from the signal and its quarter-period delay (20 samples at 600 Hz).
             val on = audio.indices.map { i ->
@@ -74,8 +86,8 @@ class PlaybackTest {
             assertEquals("marks", 3 * 14 + 5, runs.count { it.first })
             for ((isOn, n) in runs.drop(1).dropLast(1)) {
                 val units = n.toDouble() / rate / unit
-                val allowed = if (isOn) listOf(1.0, 3.0) else listOf(1.0, 3.0, 7.0)
-                assertTrue("$wpm wpm: $isOn $units", allowed.any { abs(it - units) < tolerance })
+                val allowed = if (isOn) listOf(1.0, 3.0) else listOf(1.0, 3 * gapUnit / unit, 7 * gapUnit / unit)
+                assertTrue("$wpm/$characterWpm wpm: $isOn $units", allowed.any { abs(it - units) < tolerance })
             }
         }
     }
