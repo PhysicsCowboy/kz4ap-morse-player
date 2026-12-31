@@ -191,6 +191,11 @@ from there on, text counts as new for the speed increase.
 - The highlight follows the output position reported by the device, including output delay where the device reports it.
 - A media session gives lock-screen and headset control: previous and rewind are back, next and fast
   forward are forward. There is no seek bar there on purpose, since a stray touch would lose the place.
+- A headset or remote button holds a wake lock for 5 s. Media3 waits 300 ms after play/pause, in case it is a double
+  press, before it acts. With the screen off, the phone could fall asleep in that wait, and playback then began only when
+  something else woke it. **Measured** on an emulator allowed to sleep: without the lock, playback began 44 s after the
+  press, when the phone was woken; with it, 0.3 s after. **Observed** on a real phone with a Bluetooth clicker: play works
+  after 2 minutes paused with the screen off. Pauses over 10 minutes are untested.
 - Phone calls and spoken prompts pause playback and it resumes afterward. Unplugging headphones pauses it.
 - The place and speed are saved every 5 seconds and at every pause or jump. Resuming repeats the
   character that was interrupted and goes on from there. After the app itself has been restarted, an interrupted

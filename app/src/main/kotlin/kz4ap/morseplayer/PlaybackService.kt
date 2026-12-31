@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
+import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -32,7 +33,8 @@ class PlaybackService : MediaSessionService() {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, MorsePlayer((application as MorseApp).engine)).setSessionActivity(open).build()
+        session = MediaSession.Builder(this, MorsePlayer((application as MorseApp).engine)).setSessionActivity(open)
+            .setCallback(ButtonCallback(this)).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
@@ -44,6 +46,22 @@ class PlaybackService : MediaSessionService() {
         }
         session = null
         super.onDestroy()
+    }
+}
+
+/**
+ * Keeps the phone awake while a headset or remote button is handled. Media3 waits out Android's double-press
+ * time (300 ms) before it acts on play/pause, and with the screen off the phone could fall asleep in that wait,
+ * leaving the press stuck until something else woke it. The engine holds its own wake lock once it plays.
+ */
+@OptIn(UnstableApi::class)
+private class ButtonCallback(context: Context) : MediaSession.Callback {
+    private val wakeLock = context.getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "morseplayer:button").apply { setReferenceCounted(false) }
+
+    override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean {
+        wakeLock.acquire(5_000)
+        return false // Media3 handles the button as usual.
     }
 }
 

@@ -6,7 +6,7 @@ as Morse at the speed you choose, highlights each word as it is sent, and rememb
 It is meant for people who already copy Morse by ear and want something longer to listen to. It does not
 teach the code.
 
-**[Download the latest version](https://github.com/PhysicsCowboy/kz4ap-morse-player/releases/latest)** (Android APK)
+**[Download the latest version](https://github.com/PhysicsCowboy/kz4ap-morse-player/releases/latest)** (Android APK). [What changed in each version](CHANGELOG.md)
 
 <img src="docs/images/original.png" width="270" alt="The player showing the book's original text, with the current word and letter highlighted"> <img src="docs/images/as-sent.png" width="270" alt="The same page as it is sent in Morse, in capitals and with some words abbreviated">
 
