@@ -19,7 +19,7 @@ class EpubTest {
                 put("META-INF/container.xml", """<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>""")
                 put(
                     "b.opf",
-                    "<package><metadata><title>T</title></metadata><manifest>" +
+                    "<package><metadata><title>T</title><dc:language>it-IT</dc:language></metadata><manifest>" +
                         bodies.joinToString("") { (n, _) -> """<item id="$n" href="$n.html" media-type="application/xhtml+xml"/>""" } +
                         "</manifest><spine>" + bodies.joinToString("") { (n, _) -> """<itemref idref="$n"/>""" } + "</spine></package>",
                 )
@@ -47,6 +47,9 @@ class EpubTest {
         assertEquals(listOf("mma. [Note C.]"), notesOf(read(one, two, "n" to "<p>Notes</p><p>1. Note A.</p><p>1. Note C.</p>")))
         assertEquals(emptyList<String>(), notesOf(read(one, two, "n" to notes)))
     }
+
+    @Test
+    fun theLanguageTagIsRead() = assertEquals("it-IT", read("one" to "<p>Ciao.</p>").languageTag)
 
     /** What is sent of a one-chapter book, with every kind of note switched on. */
     private fun sentText(book: BookText) = BookScript(

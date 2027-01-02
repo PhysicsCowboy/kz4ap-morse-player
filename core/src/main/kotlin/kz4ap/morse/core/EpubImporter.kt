@@ -53,7 +53,8 @@ object EpubImporter {
             val stamps = repeatedStamps(chapters)
             val title = opf.selectFirst("metadata title")?.text().orEmpty()
             val author = opf.select("metadata creator").joinToString(", ") { it.text() }
-            return assemble(chapters, toc(opfPath, manifest.values), stamps, title.ifBlank { "Untitled" }, author)
+            val language = opf.selectFirst("metadata language")?.text().orEmpty()
+            return assemble(chapters, toc(opfPath, manifest.values), stamps, title.ifBlank { "Untitled" }, author, language)
         }
 
         private fun stripMarkers(chapters: List<Chapter>) {
@@ -377,7 +378,7 @@ object EpubImporter {
         }
 
         private fun assemble(
-            chapters: List<Chapter>, toc: List<Toc>, stamps: Set<String>, title: String, author: String,
+            chapters: List<Chapter>, toc: List<Toc>, stamps: Set<String>, title: String, author: String, language: String,
         ): BookText {
             val out = StringBuilder()
             val starts = ArrayList<Pair<Int, String>>()
@@ -421,7 +422,7 @@ object EpubImporter {
                 val opening = out.substring(at, minOf(end, at + 200))
                 Section(name, at, end, SKIPPED_TITLES.containsMatchIn(name) || PRAISE.containsMatchIn(opening))
             }
-            return BookText(title, author, out.toString(), sections, spans)
+            return BookText(title, author, out.toString(), sections, spans, language)
         }
 
         /** A bare "1" or "| 1 |" opening a section becomes "Chapter 1". */

@@ -135,4 +135,20 @@ class TextTest {
             TextImporter.reflow("An infor-\nmation age.\nIt was a well-\nknown fact\nof information."),
         )
     }
+
+    @Test
+    fun languageTags() {
+        assertEquals(listOf("it", "en", "en", "de", "de", "fil"), listOf("it-IT", " en_US ", "eng", "ger", "deu", "fil").map(::languageOf))
+        assertEquals(listOf("", "", "", ""), listOf("", "und", "English", "qq").map(::languageOf))
+        assertEquals(languageOf("he"), languageOf("iw"))
+    }
+
+    @Test
+    fun theTextDecidesTheLanguageUnlessItIsShort() {
+        assertEquals("it", bookLanguage("en", "it", 10_000))
+        assertEquals("en", bookLanguage("en-GB", "it", 400))
+        assertEquals("it", bookLanguage("", "it", 400))
+        assertEquals("fr", bookLanguage("fr", "", 10_000))
+        assertEquals("", bookLanguage("und", "", 10_000))
+    }
 }

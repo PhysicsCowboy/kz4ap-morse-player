@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
         val settings = { beforeSettings = screen; screen = Screen.SETTINGS }
         BackHandler(enabled = screen != Screen.LIBRARY) { back() }
         when (screen) {
-            Screen.LIBRARY -> LibraryScreen(app, onOpen = { app.engine.open(it); screen = Screen.PLAYER }, onSettings = settings)
+            Screen.LIBRARY -> LibraryScreen(app, onOpen = { id, at -> app.engine.open(id, at); screen = Screen.PLAYER }, onSettings = settings)
             Screen.PLAYER -> PlayerScreen(app, onBack = back, onSettings = settings)
             Screen.SETTINGS -> SettingsScreen(
                 app, onBack = back,

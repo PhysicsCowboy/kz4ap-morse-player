@@ -31,6 +31,8 @@ class BookText(
     val text: String,
     val sections: List<Section>,
     val notes: List<Note> = emptyList(),
+    /** The language tag in the file, which may be missing or wrong. */
+    val languageTag: String = "",
 )
 
 /** Source offsets [start, end), and how many blank lines precede the paragraph. */

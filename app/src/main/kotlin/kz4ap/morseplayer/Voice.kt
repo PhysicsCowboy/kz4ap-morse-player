@@ -4,13 +4,17 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.os.Bundle
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
+import kz4ap.morse.core.languageOf
 
 /** A voice the phone can speak with. [name] is the engine's own, which means little to a person. */
 data class VoiceChoice(val name: String, val label: String, val needsInternet: Boolean, val installed: Boolean)
+
+enum class Spoken { OK, FAILED, NO_VOICE }
 
 /** Reads a passage aloud with the phone's own text-to-speech engine. Use from the main thread. */
 class Voice(private val context: Context) {
@@ -19,27 +23,43 @@ class Voice(private val context: Context) {
     private var ready = false
     private var utterance = 0
     private val waiting = ArrayList<(Boolean) -> Unit>()
-    private var onDone: ((Boolean) -> Unit)? = null
+    private var onDone: ((Spoken) -> Unit)? = null
 
-    /** Calls [done] once, with false if the phone could not speak. Not called after [stop]. */
-    fun speak(text: String, voiceName: String, rate: Double, done: (Boolean) -> Unit) {
+    /** Uses the voice called [voiceName] if it is there, else the phone's own for [language]. Calls [done] once, but not after [stop]. */
+    fun speak(text: String, language: String, voiceName: String, rate: Double, done: (Spoken) -> Unit) {
         stop()
         val id = "${++utterance}"
         onDone = done
         // Never leave playback waiting on a speech engine that has stopped answering.
-        main.postDelayed({ finish(id, false) }, 15_000L + (text.length * 150 / rate).toLong())
-        val say = {
-            tts?.let { t -> (t.inPhoneLanguage().firstOrNull { it.name == voiceName && it.installed() } ?: runCatching { t.defaultVoice }.getOrNull())?.let { t.voice = it } }
-            tts?.setSpeechRate(rate.toFloat())
-            val result = tts?.speak(text.take(TextToSpeech.getMaxSpeechInputLength()), TextToSpeech.QUEUE_FLUSH, Bundle(), id)
-            if (result != TextToSpeech.SUCCESS) finish(id, false)
+        main.postDelayed({ finish(id, Spoken.FAILED) }, 15_000L + (text.length * 150 / rate).toLong())
+        whenReady { ok ->
+            if (id != "$utterance" || onDone == null) return@whenReady
+            val t = tts
+            if (!ok || t == null) return@whenReady finish(id, Spoken.FAILED)
+            if (!t.use(language, voiceName)) return@whenReady finish(id, Spoken.NO_VOICE)
+            t.setSpeechRate(rate.toFloat())
+            val result = t.speak(text.take(TextToSpeech.getMaxSpeechInputLength()), TextToSpeech.QUEUE_FLUSH, Bundle(), id)
+            if (result != TextToSpeech.SUCCESS) finish(id, Spoken.FAILED)
         }
-        whenReady { ok -> if (id == "$utterance" && onDone != null) { if (ok) say() else finish(id, false) } }
     }
 
-    /** The voices for the phone's language, by country. Empty if there is no speech engine. */
-    fun choices(then: (List<VoiceChoice>) -> Unit) = whenReady { ok ->
-        val voices = if (ok) tts?.inPhoneLanguage().orEmpty() else emptyList()
+    /** False if no voice speaks [language], unless it is the phone's own: then whatever the phone uses will do. */
+    private fun TextToSpeech.use(language: String, voiceName: String): Boolean {
+        val usual = runCatching { defaultVoice }.getOrNull()
+        val chosen = speaking(language).firstOrNull { it.name == voiceName && it.installed() }
+            ?: usual?.takeIf { languageOf(it.locale.language) == language }
+        if (chosen != null && setVoice(chosen) == TextToSpeech.SUCCESS) return true
+        // The country the listener prefers, if the phone is set to several languages.
+        val locales = LocaleList.getDefault().let { l -> (0 until l.size()).map { l[it] } }.filter { languageOf(it.language) == language }
+        if ((locales + Locale.forLanguageTag(language)).any { setLanguage(it) >= TextToSpeech.LANG_AVAILABLE }) return true
+        if (language != phoneLanguage()) return false
+        usual?.let { voice = it }
+        return true
+    }
+
+    /** The voices for [language], by country. Empty if there is no speech engine. */
+    fun choices(language: String, then: (List<VoiceChoice>) -> Unit) = whenReady { ok ->
+        val voices = if (ok) tts?.speaking(language).orEmpty() else emptyList()
         then(
             voices.groupBy { it.locale.displayCountry.ifEmpty { it.locale.displayLanguage } }.toSortedMap().flatMap { (country, list) ->
                 list.sortedWith(compareBy({ !it.installed() }, { it.isNetworkConnectionRequired }, { it.name }))
@@ -48,8 +68,8 @@ class Voice(private val context: Context) {
         )
     }
 
-    private fun TextToSpeech.inPhoneLanguage(): List<android.speech.tts.Voice> =
-        runCatching { voices }.getOrNull().orEmpty().filter { it.locale.language == Locale.getDefault().language }
+    private fun TextToSpeech.speaking(language: String): List<android.speech.tts.Voice> =
+        runCatching { voices }.getOrNull().orEmpty().filter { languageOf(it.locale.language) == language }
 
     private fun android.speech.tts.Voice.installed() = TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in features
 
@@ -88,17 +108,19 @@ class Voice(private val context: Context) {
 
     private val listener = object : UtteranceProgressListener() {
         override fun onStart(id: String) {}
-        override fun onDone(id: String) { main.post { finish(id, true) } }
+        override fun onDone(id: String) { main.post { finish(id, Spoken.OK) } }
 
         @Deprecated("Deprecated in Java")
-        override fun onError(id: String) { main.post { finish(id, false) } }
-        override fun onError(id: String, errorCode: Int) { main.post { finish(id, false) } }
+        override fun onError(id: String) { main.post { finish(id, Spoken.FAILED) } }
+        override fun onError(id: String, errorCode: Int) {
+            main.post { finish(id, if (errorCode == TextToSpeech.ERROR_NOT_INSTALLED_YET) Spoken.NO_VOICE else Spoken.FAILED) }
+        }
     }
 
-    private fun finish(id: String, ok: Boolean) {
+    private fun finish(id: String, spoken: Spoken) {
         if (id != "$utterance") return
         val done = onDone ?: return
         onDone = null
-        done(ok)
+        done(spoken)
     }
 }

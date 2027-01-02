@@ -94,13 +94,28 @@ Each occurrence is a separate draw with the set probability (0.5 by default), bu
 SplitMix64 hash of (book seed, source offset, phrase) instead of a random stream. A passage therefore
 comes out the same every time it is replayed, and raising the probability only adds substitutions.
 
+Each book also has a switch. Until the listener sets it, it follows the book's language: on for English or unknown, off for
+anything else, because the built-in list is English and other languages have words that look the same (Italian "come" would
+become CUM). Once set, it stays as set even if the language is changed. Off means that no entry is used, including those with
+a probability of their own; those entries are still used when the set probability is 0.
+
+## The language of a book
+
+It is worked out when a book is added, or when a book added before version 0.7 is next opened or its details are
+shown, and kept with the book as a code such as `it`. Android's own detector reads three samples of 2,000 characters taken at 1/4,
+1/2 and 3/4 of the text. Its answer is used if its confidence is at least 0.8; otherwise the language tag in the EPUB
+is. The text goes first because the tag is often a leftover default, except in a text under 500 characters, where
+detection can be sure and wrong. These numbers are **heuristic**. Android 8 and 9 have no detector, so there only the tag
+counts, and a text file's language is unknown. The listener can correct the language in the book's details. It decides the
+voice and where the abbreviation switch starts, and nothing else.
+
 ## Importing EPUBs
 
 The rules were worked out on ten books that had also been prepared for Morse by hand, by comparing the two texts.
 
 - Sections come from the table of contents. Titles that a listener rarely wants (cover, copyright,
   praise, "also by", index, notes, bibliography and so on) start out skipped. Nothing is
-  deleted: the summary shown after adding a book and the section list both let the listener choose. The contents
+  deleted: the book's details page lets the listener choose. The contents
   page is sent, since it was kept by hand in four of the ten books.
 - A chapter that opens with a bare number ("1", "| 1 |") gets "Chapter 1".
 - A short line that begins or ends at least 40% of the files (and at least 5) is a site stamp and is
@@ -172,7 +187,10 @@ first tap led through the word that was playing at that tap, which is one back d
 from where the reading began. If a third does follow, all of them count as ordinary presses, so tapping quickly
 still goes back quickly. Only two quick steps back and no more are not possible; two slower ones are.
 
-The voice can be chosen in the app. The choice applies to this app only; the engine is whichever one the phone uses.
+The voice speaks the book's language, or the phone's if the book's is not known. One voice can be chosen for each
+language. Without a choice, the phone's default voice is used if it speaks the language, otherwise the speech engine's
+default for that language. If there is none, a message says so. The choices apply to this app only; the
+engine is whichever one the phone uses.
 
 ## Search
 

@@ -48,6 +48,7 @@ import kz4ap.morse.core.MorseCode
 import kz4ap.morse.core.Timing
 import kz4ap.morseplayer.MorseApp
 import kz4ap.morseplayer.Settings
+import kz4ap.morseplayer.languageName
 
 @Composable
 fun SettingsScreen(app: MorseApp, onBack: () -> Unit, onAbbreviations: () -> Unit, onCharacters: () -> Unit, onVoice: () -> Unit, onAbout: () -> Unit) {
@@ -71,7 +72,8 @@ fun SettingsScreen(app: MorseApp, onBack: () -> Unit, onAbbreviations: () -> Uni
             NumberRow("Back button", "characters, then to the start of that word", s.backChars.toDouble(), 1.0..2000.0, 0) { v -> set { it.copy(backChars = v.toInt()) } }
             NumberRow("Forward button", "characters", s.forwardChars.toDouble(), 1.0..2000.0, 0) { v -> set { it.copy(forwardChars = v.toInt()) } }
             NumberRow("Double-tap back to hear it", "milliseconds allowed between the two taps. 0 turns this off. Three or more quick taps just go back.", s.doubleTapMs.toDouble(), 0.0..1500.0, 0) { v -> set { it.copy(doubleTapMs = v.toInt()) } }
-            LinkRow("Voice", if (s.voice.isEmpty()) "The phone's default" else "Chosen in this app", onVoice)
+            val language = app.engine.speechLanguage
+            LinkRow("Voice", "${languageName(language)}: ${if (language in s.voices) "chosen in this app" else "the phone's default"}", onVoice)
             SliderRow("Voice speed", "%.1f×".format(s.voiceRate), s.voiceRate, 0.5..3.0, 24) { v -> set { it.copy(voiceRate = (v * 10).roundToInt() / 10.0) } }
 
             Heading("Text")

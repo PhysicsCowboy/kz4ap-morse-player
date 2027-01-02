@@ -4,26 +4,20 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,27 +35,26 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kz4ap.morse.core.ImportException
-import kz4ap.morse.core.NoteKind
 import kz4ap.morseplayer.BookMeta
 import kz4ap.morseplayer.MorseApp
 import kz4ap.morseplayer.R
 
 @Composable
-fun LibraryScreen(app: MorseApp, onOpen: (String) -> Unit, onSettings: () -> Unit) {
+fun LibraryScreen(app: MorseApp, onOpen: (id: String, at: Int?) -> Unit, onSettings: () -> Unit) {
     val books by app.library.books.collectAsStateWithLifecycle()
     val places by app.library.places.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var importing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var askParagraphs by remember { mutableStateOf<Uri?>(null) }
-    var details by remember { mutableStateOf<BookMeta?>(null) }
+    var details by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<BookMeta?>(null) }
 
     fun import(uri: Uri, rebuild: Boolean) {
         importing = true
         scope.launch {
             try {
-                details = app.library.import(uri, rebuild)
+                details = app.library.import(uri, rebuild).id
             } catch (e: ImportException) {
                 error = e.message
             } catch (e: Exception) {
@@ -108,12 +102,12 @@ fun LibraryScreen(app: MorseApp, onOpen: (String) -> Unit, onSettings: () -> Uni
                             Box {
                                 IconAction(R.drawable.ic_more, "More for ${book.title}") { menu = true }
                                 DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text("Details") }, { menu = false; details = book })
+                                    DropdownMenuItem({ Text("Details") }, { menu = false; details = book.id })
                                     DropdownMenuItem({ Text("Delete") }, { menu = false; deleting = book })
                                 }
                             }
                         },
-                        modifier = Modifier.clickable { onOpen(book.id) },
+                        modifier = Modifier.clickable { onOpen(book.id, null) },
                     )
                 }
             }
@@ -134,13 +128,8 @@ fun LibraryScreen(app: MorseApp, onOpen: (String) -> Unit, onSettings: () -> Uni
             dismissButton = { TextButton({ askParagraphs = null; import(uri, true) }) { Text("Rebuild them") } },
         )
     }
-    details?.let { shown ->
-        // The library's copy changes as sections are checked and unchecked.
-        val book = books.firstOrNull { it.id == shown.id } ?: shown
-        Details(
-            book, onSkip = { i, skip -> if (app.engine.state.value.book?.id == book.id) app.engine.setSkip(i, skip) else app.library.setSkip(book.id, i, skip) },
-            onOpen = { details = null; onOpen(book.id) }, onClose = { details = null },
-        )
+    details?.let { id ->
+        BookDetails(app, id, places[id]?.pos ?: 0, onGo = { details = null; onOpen(id, it) }, onClose = { details = null })
     }
     error?.let {
         AlertDialog(
@@ -165,42 +154,4 @@ fun LibraryScreen(app: MorseApp, onOpen: (String) -> Unit, onSettings: () -> Uni
             dismissButton = { TextButton({ deleting = null }) { Text("Keep") } },
         )
     }
-}
-
-@Composable
-private fun Details(book: BookMeta, onSkip: (Int, Boolean) -> Unit, onOpen: () -> Unit, onClose: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(book.title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-                if (book.author.isNotEmpty()) Text(book.author)
-                if (book.notes.isNotEmpty()) {
-                    fun count(kind: NoteKind) = book.notes.count { it.kind == kind }
-                    Text(
-                        "Notes: ${count(NoteKind.FOOTNOTE)} marked * or †, ${count(NoteKind.COMMENT)} that explain something, " +
-                            "${count(NoteKind.CITATION)} that only cite a source. Settings decides which are sent.",
-                    )
-                }
-                if (book.dropped.isNotEmpty()) {
-                    Text("These characters have no Morse equivalent and will be left out. You can give them one in Settings, Characters.")
-                    book.dropped.entries.sortedByDescending { it.value }.take(30).forEach { (c, n) ->
-                        val name = Character.getName(c.codePointAt(0))?.lowercase() ?: "unknown"
-                        Text("$c  $name, $n×", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                Text("Checked sections will be sent. You can change this later with the list button in the player.")
-                Column {
-                    book.sections.forEachIndexed { i, s ->
-                        Row(Modifier.fillMaxWidth().clickable { onSkip(i, !s.skip) }, verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(!s.skip, { onSkip(i, !it) })
-                            Text(s.title, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onOpen) { Text("Open") } },
-        dismissButton = { TextButton(onClose) { Text("Close") } },
-    )
 }

@@ -1,7 +1,6 @@
 package kz4ap.morseplayer.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,15 +13,11 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,7 +25,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,6 +55,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -82,7 +77,7 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
     val state by app.engine.state.collectAsStateWithLifecycle()
     val settings by app.settings.flow.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var showSections by remember { mutableStateOf(false) }
+    var showDetails by rememberSaveable { mutableStateOf(false) }
     var note by remember { mutableStateOf<String?>(null) }
     var following by remember { mutableStateOf(true) }
     var picked by remember(state.script) { mutableStateOf<Sending?>(null) }
@@ -135,7 +130,7 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
                 Text(if (settings.showAsSent) "As sent" else "Original")
             }
             IconAction(R.drawable.ic_search, "Find in the book") { finding = true }
-            IconAction(R.drawable.ic_list, "Sections") { showSections = true }
+            IconAction(R.drawable.ic_list, "Details") { showDetails = true }
             IconAction(R.drawable.ic_settings, "Settings", onSettings)
         },
         bottomBar = {
@@ -151,7 +146,11 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
         }),
     ) { padding ->
         val script = state.script
-        if (script == null) {
+        if (state.unreadable) {
+            Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), Alignment.Center) {
+                Text("This book could not be opened. Delete it from the list of books, then add it again.", textAlign = TextAlign.Center)
+            }
+        } else if (script == null) {
             Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) { CircularProgressIndicator() }
         } else {
             Box(Modifier.fillMaxSize()) {
@@ -187,12 +186,10 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
             confirmButton = { TextButton({ note = null }) { Text("Close") } },
         )
     }
-    if (showSections) {
-        Sections(
-            state,
-            onGo = { showSections = false; following = true; app.engine.goTo(it) },
-            onSkip = app.engine::setSkip,
-            onClose = { showSections = false },
+    state.book?.takeIf { showDetails }?.let { book ->
+        BookDetails(
+            app, book.id, state.pos,
+            onGo = { showDetails = false; following = true; app.engine.goTo(it) }, onClose = { showDetails = false },
         )
     }
 }
@@ -229,35 +226,6 @@ private fun FindBar(query: String, count: Int?, at: Int, onQuery: (String) -> Un
             }
         },
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun Sections(state: PlayerState, onGo: (Int) -> Unit, onSkip: (Int, Boolean) -> Unit, onClose: () -> Unit) {
-    val sections = state.book?.sections.orEmpty()
-    val current = sections.indexOfLast { it.start <= state.pos }
-    ModalBottomSheet(onDismissRequest = onClose) {
-        Text("Sections", Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.titleLarge)
-        Text(
-            "Unchecked sections are skipped.", Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        LazyColumn(state = rememberLazyListState(maxOf(0, current - 2))) {
-            itemsIndexed(sections) { i, s ->
-                Row(
-                    Modifier.fillMaxWidth().clickable(enabled = !s.skip) { onGo(s.start) }.padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(!s.skip, { onSkip(i, !it) })
-                    Text(
-                        s.title,
-                        color = if (s.skip) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                        fontWeight = if (i == current) FontWeight.Bold else null,
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable

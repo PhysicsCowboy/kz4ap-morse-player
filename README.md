@@ -20,9 +20,10 @@ teach the code.
 - **Constant or rising speed.** The speed stays put unless you ask for a slow increase, such as 0.01 wpm every
   few minutes.
 - **Go back and hear it again.** The back button repeats the last few words. Double-tap it to have them read
-  aloud in a normal voice, so you can check your copy without looking.
+  aloud in a normal voice, in the book's own language, so you can check your copy without looking.
 - **Abbreviations.** Common words can be shortened the way operators do (AND to ES, YOU to U). You can edit the
-  list and set how often abbreviations are used, from never to always.
+  list and set how often abbreviations are used, from never to always, or turn them off for a single book. The built-in
+  list is English, so they start off for books in other languages.
 - **Accents and symbols** are converted to characters that Morse has. That list can be edited too.
 - **Footnotes and endnotes** can be sent where they occur, marked with a short signal, or left out.
 - **Search** for any phrase and play from there.
@@ -55,7 +56,9 @@ While listening:
 - **Tap a word,** then **Play from here**, to jump to it.
 - **Tap [†]** to read a note that is not being sent.
 - **Original / As sent** switches between the book's own text and the text with abbreviations.
-- The **magnifying glass** searches, and the **list button** shows the chapters.
+- The **magnifying glass** searches the book.
+- The **list button** shows the book's details: its chapters, which of them to skip, its language, and whether to use
+  abbreviations. **Details** in the **⋮** menu beside a book opens the same page.
 
 If Morse sounds distorted at random moments over a Bluetooth headset, try turning off "HD audio" for that headset
 in Android's Bluetooth settings.

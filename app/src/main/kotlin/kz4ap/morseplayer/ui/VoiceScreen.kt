@@ -22,42 +22,46 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kz4ap.morseplayer.MorseApp
 import kz4ap.morseplayer.VoiceChoice
+import kz4ap.morseplayer.languageName
 
 /** Picks the voice that reads passages aloud. Tapping one plays a sample. */
 @Composable
 fun VoiceScreen(app: MorseApp, onBack: () -> Unit) {
     val settings by app.settings.flow.collectAsStateWithLifecycle()
     var voices by remember { mutableStateOf<List<VoiceChoice>?>(null) }
+    val state by app.engine.state.collectAsStateWithLifecycle()
+    val ofBook = !state.book?.language.isNullOrEmpty()
+    val language = app.engine.speechLanguage
+    val name = languageName(language)
+    val chosen = settings.voices[language].orEmpty()
     val context = LocalContext.current
     // Read again on coming back from downloading one.
-    LifecycleResumeEffect(Unit) {
-        app.engine.voice.choices { voices = it }
+    LifecycleResumeEffect(language) {
+        app.engine.voice.choices(language) { voices = it }
         onPauseOrDispose {}
     }
 
-    fun choose(name: String) {
-        app.settings.update { it.copy(voice = name) }
-        app.engine.tryVoice()
-    }
+    fun choose(voice: String) = app.engine.chooseVoice(language, voice)
 
     Page("Voice", onBack) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
             item {
                 Text(
-                    "Tap a voice to hear it. This only affects this app.",
+                    "These voices speak $name, the language of ${if (ofBook) "the open book" else "this phone"}. Your choice is used for " +
+                        "every book in $name, in this app only. Tap a voice to hear it.",
                     Modifier.padding(16.dp),
                 )
             }
-            item { VoiceRow("The phone's default", "", settings.voice.isEmpty()) { choose("") } }
+            item { VoiceRow("The phone's default", "", chosen.isEmpty()) { choose("") } }
             items(voices.orEmpty(), key = { it.name }) { v ->
                 val about = if (!v.installed) "Not on this phone. Tap to download it." else if (v.needsInternet) "Needs an internet connection" else ""
-                VoiceRow(v.label, about, settings.voice == v.name) {
+                VoiceRow(v.label, about, chosen == v.name) {
                     if (v.installed) choose(v.name)
                     else runCatching { context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }
                         .onFailure { runCatching { context.startActivity(Intent("com.android.settings.TTS_SETTINGS")) } }
                 }
             }
-            if (voices?.isEmpty() == true) item { Text("The phone offers no other voices for its language.", Modifier.padding(16.dp)) }
+            if (voices?.isEmpty() == true) item { Text("The phone offers no voices for $name. You may be able to add one in Android's text-to-speech settings.", Modifier.padding(16.dp)) }
         }
     }
 }

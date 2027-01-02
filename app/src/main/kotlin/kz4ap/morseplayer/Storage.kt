@@ -23,6 +23,7 @@ import kz4ap.morse.core.Note
 import kz4ap.morse.core.NoteKind
 import kz4ap.morse.core.Section
 import kz4ap.morse.core.TextImporter
+import kz4ap.morse.core.bookLanguage
 import kz4ap.morse.core.splitParagraphs
 
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -57,7 +58,9 @@ data class Settings(
     val forwardChars: Int = 40,
     /** Two taps on back within this time read the passage aloud. 0 turns that off. */
     val doubleTapMs: Int = 400,
-    /** A text-to-speech voice's name. Blank for the phone's own choice. */
+    /** Text-to-speech voices' names, by language code. A language that is missing uses the phone's own choice. */
+    val voices: Map<String, String> = emptyMap(),
+    /** The one voice that versions before 0.7 had, for the phone's language. Moved to [voices] when read. */
     val voice: String = "",
     val voiceRate: Double = 1.0,
     val abbreviate: Double = 0.5,
@@ -91,7 +94,9 @@ data class Settings(
 
 class SettingsStore(dir: File) {
     private val file = File(dir, "settings.json")
-    private val state = MutableStateFlow(file.readJson<Settings>() ?: Settings())
+    private val state = MutableStateFlow(
+        (file.readJson<Settings>() ?: Settings()).let { if (it.voice.isEmpty()) it else it.copy(voices = it.voices + (phoneLanguage() to it.voice), voice = "") },
+    )
     val flow: StateFlow<Settings> = state
     val value: Settings get() = state.value
 
@@ -114,7 +119,14 @@ data class BookMeta(
     val notes: List<Note>,
     /** Characters that could not be sent, and how often each occurs. */
     val dropped: Map<String, Int> = emptyMap(),
-)
+    /** A language code, or empty if it is not known. Null until it has been worked out, for books added before 0.7. */
+    val language: String? = null,
+    /** The listener's own choice for this book. Null follows the language. */
+    val abbreviate: Boolean? = null,
+) {
+    /** The built-in abbreviations are English, and other languages have words that look the same ("come" in Italian). */
+    val usesAbbreviations: Boolean get() = abbreviate ?: (language.isNullOrEmpty() || language == "en")
+}
 
 /** Where the listener is in one book, in source offsets. */
 @Serializable
@@ -192,6 +204,7 @@ class Library(private val context: Context) {
             sections = book.sections,
             notes = book.notes,
             dropped = dropped,
+            language = bookLanguage(book.languageTag, detectLanguage(context, book.text), book.text.length),
         )
         val folder = File(dir, meta.id).apply { mkdirs() }
         File(folder, "text.txt").writeText(book.text)
@@ -205,9 +218,16 @@ class Library(private val context: Context) {
     private fun saveMeta(meta: BookMeta) =
         File(dir, "${meta.id}/book.json").writeAtomically(json.encodeToString(BookMeta.serializer(), meta))
 
-    fun setSkip(id: String, section: Int, skip: Boolean): BookMeta? {
+    /** Works out the language of a book that was added before the app did so. */
+    suspend fun findLanguage(id: String, text: String) {
+        if (books.value.firstOrNull { it.id == id }?.language != null) return
+        val found = withContext(Dispatchers.Default) { bookLanguage("", detectLanguage(context, text), text.length) }
+        change(id) { it.copy(language = it.language ?: found) }
+    }
+
+    fun change(id: String, change: (BookMeta) -> BookMeta): BookMeta? {
         val old = books.value.firstOrNull { it.id == id } ?: return null
-        val new = old.copy(sections = old.sections.mapIndexed { i, s -> if (i == section) s.copy(skip = skip) else s })
+        val new = change(old)
         saveMeta(new)
         bookState.update { list -> list.map { if (it.id == id) new else it } }
         return new

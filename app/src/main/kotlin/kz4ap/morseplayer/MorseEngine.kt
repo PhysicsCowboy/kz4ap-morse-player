@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kz4ap.morse.core.Abbreviations
 import kz4ap.morse.core.BookScript
 import kz4ap.morse.core.MAX_WPM
 import kz4ap.morse.core.MIN_WPM
@@ -52,6 +54,8 @@ data class PlayerState(
     val wpm: Double = 0.0,
     val sending: Sending? = null,
     val message: String? = null,
+    /** The book's stored text could not be read. */
+    val unreadable: Boolean = false,
 )
 
 /** Owns playback: position, speed, back presses, voice and audio focus. Main thread only. */
@@ -94,7 +98,7 @@ class MorseEngine(private val context: Context, private val library: Library, pr
         @OptIn(FlowPreview::class)
         scope.launch {
             // Speed is left out: playback changes it continuously and setSpeed handles the rest.
-            combine(settings.flow, library.abbreviations, library.charMap) { s, a, c -> Triple(s.copy(wpm = 0.0, showAsSent = false, textSize = 0, voice = "", voiceRate = 0.0, doubleTapMs = 0), a, c) }
+            combine(settings.flow, library.abbreviations, library.charMap) { s, a, c -> Triple(s.copy(wpm = 0.0, showAsSent = false, textSize = 0, voices = emptyMap(), voiceRate = 0.0, doubleTapMs = 0), a, c) }
                 .distinctUntilChanged().drop(1).debounce(300).collect { rebuild() }
         }
         ContextCompat.registerReceiver(
@@ -108,17 +112,34 @@ class MorseEngine(private val context: Context, private val library: Library, pr
         )
     }
 
-    fun open(id: String) {
-        if (now.book?.id == id) return
-        val book = library.books.value.firstOrNull { it.id == id } ?: return
+    /** Opens a book at the place last reached, or at [at] if that is given. */
+    fun open(id: String, at: Int? = null) {
+        if (now.book?.id == id && !now.unreadable) {
+            at?.let(::goTo)
+            return
+        }
+        val added = library.books.value.firstOrNull { it.id == id } ?: return
         pause()
         val place = library.place(id)
         rampFrom = place.furthest
-        mutable.update { PlayerState(book = book, pos = place.pos, furthest = place.furthest, wpm = it.wpm) }
+        mutable.update { PlayerState(book = added, pos = place.pos, furthest = place.furthest, wpm = it.wpm) }
         loading = scope.launch {
-            val script = build(book, library.text(id))
+            val text = try {
+                library.text(id)
+            } catch (_: IOException) {
+                if (now.book?.id != id) return@launch
+                pause()
+                mutable.update { it.copy(unreadable = true) }
+                return@launch
+            }
+            library.findLanguage(id, text)
+            val book = library.books.value.firstOrNull { it.id == id } ?: return@launch
+            if (now.book?.id != id) return@launch
+            mutable.update { it.copy(book = book) }
+            val script = build(book, text)
             if (now.book?.id != id) return@launch
             mutable.update { it.copy(script = script) }
+            if (at != null) return@launch goTo(at)
             showPosition()
             if (now.playing) startSession()
         }
@@ -129,7 +150,7 @@ class MorseEngine(private val context: Context, private val library: Library, pr
         BookScript(
             text, book.sections, book.notes, book.seed,
             RenderOptions(
-                library.abbreviations.value, library.charMap.value, s.abbreviate,
+                if (book.usesAbbreviations) library.abbreviations.value else Abbreviations(emptyList()), library.charMap.value, s.abbreviate,
                 s.paragraphBreaks, s.extraBreakUnits.toDouble(), s.sendNotes, s.noteMarks,
             ),
         )
@@ -147,11 +168,16 @@ class MorseEngine(private val context: Context, private val library: Library, pr
         if (now.playing && !now.speaking) startSession()
     }
 
-    fun setSkip(section: Int, skip: Boolean) {
-        val id = now.book?.id ?: return
-        val book = library.setSkip(id, section, skip) ?: return
+    /** Changes what is stored about a book, and how it is sent if it is the open one. */
+    fun change(id: String, change: (BookMeta) -> BookMeta) {
+        val book = library.change(id, change) ?: return
+        if (now.book?.id != id) return
         mutable.update { it.copy(book = book) }
         scope.launch { rebuild() }
+    }
+
+    fun setSkip(id: String, section: Int, skip: Boolean) = change(id) { book ->
+        book.copy(sections = book.sections.mapIndexed { i, s -> if (i == section) s.copy(skip = skip) else s })
     }
 
     fun bookDeleted(id: String) {
@@ -161,7 +187,7 @@ class MorseEngine(private val context: Context, private val library: Library, pr
     }
 
     fun play() {
-        if (now.book == null || now.playing) return
+        if (now.book == null || now.unreadable || now.playing) return
         cancelTaps()
         if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             mutable.update { it.copy(message = "Another app is using the sound.") }
@@ -231,12 +257,26 @@ class MorseEngine(private val context: Context, private val library: Library, pr
         taps.reset()
     }
 
-    /** Speaks a sample in the chosen voice. */
-    fun tryVoice() {
+    /** What is read aloud is in the open book's language. If that is not known, the phone's is used. */
+    val speechLanguage: String get() = now.book?.language.orEmpty().ifEmpty { phoneLanguage() }
+
+    /** Uses a voice for every book in [language] and plays a sample of it. An empty [name] is the phone's own choice. */
+    fun chooseVoice(language: String, name: String) {
+        settings.update { it.copy(voices = if (name.isEmpty()) it.voices - language else it.voices + (language to name)) }
         pause()
-        voice.speak("This is how a passage from your book will sound.", settings.value.voice, settings.value.voiceRate) { ok ->
-            if (!ok) mutable.update { it.copy(message = "That voice did not work.") }
+        voice.speak(sample(language), language, name, settings.value.voiceRate) { spoken ->
+            if (spoken != Spoken.OK) mutable.update { it.copy(message = "That voice did not work.") }
         }
+    }
+
+    /** A voice for another language than English reads the start of the current paragraph. */
+    private fun sample(language: String): String {
+        val script = now.script
+        val at = script?.locate(now.pos)
+        if (language == "en" || script == null || at == null) return "This is how a passage from your book will sound."
+        val p = script.paragraphs[at.first]
+        val end = script.wordAt(minOf(p.start + 100, p.end - 1))?.srcEnd ?: p.end
+        return script.spokenText(p.start, end.coerceIn(p.start, p.end))
     }
 
     fun forward() {
@@ -287,8 +327,14 @@ class MorseEngine(private val context: Context, private val library: Library, pr
     private fun readAloud(text: String) {
         mutable.update { it.copy(speaking = true) }
         save()
-        voice.speak(text, settings.value.voice, settings.value.voiceRate) { ok ->
-            mutable.update { it.copy(speaking = false, message = if (ok) it.message else "The phone could not read this aloud.") }
+        val language = speechLanguage
+        voice.speak(text, language, settings.value.voices[language].orEmpty(), settings.value.voiceRate) { spoken ->
+            val problem = when (spoken) {
+                Spoken.OK -> null
+                Spoken.FAILED -> "The phone could not read this aloud."
+                Spoken.NO_VOICE -> "The phone has no voice for ${languageName(language)}. See Voice in Settings."
+            }
+            mutable.update { it.copy(speaking = false, message = problem ?: it.message) }
             if (now.playing) startSession()
         }
     }
