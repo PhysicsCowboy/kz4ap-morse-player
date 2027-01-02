@@ -46,6 +46,8 @@ private class Shown(
     val char: (Sending) -> IntRange?,
     /** Display range of a piece of the book. */
     val range: (Match) -> IntRange?,
+    /** Where a place in this paragraph of the book is displayed. */
+    val toDisplay: (Int) -> Int,
     val toSource: (Int) -> Int,
     val noteAt: (Int) -> Note?,
 )
@@ -64,6 +66,7 @@ private fun shownAsSent(script: BookScript, paragraph: Int): Shown {
             while (to < r.sent.length && r.srcStart(to) < m.end) to++
             (from until to).takeUnless { it.isEmpty() }
         },
+        toDisplay = r::indexAt,
         toSource = { i -> if (r.sent.isEmpty()) script.paragraphs[paragraph].start else r.srcStart(i.coerceIn(r.sent.indices)) },
         // Where a note is not sent, its mark may be.
         noteAt = { i -> if (i !in r.sent.indices) null else script.hiddenIn(r.srcStart(i), r.srcStart(i) + 1).firstOrNull { it.end == r.srcEnd(i) } },
@@ -107,6 +110,7 @@ private fun shownOriginal(script: BookScript, paragraph: Int, noteColor: Color):
         // An abbreviation stands for the whole phrase, so no single letter of it is being sent.
         char = { s -> if (s.word?.abbreviated == true) null else toDisplay(s.srcStart) until toDisplay(s.srcEnd) },
         range = { m -> (toDisplay(m.start) until toDisplay(m.end)).takeUnless { it.isEmpty() } },
+        toDisplay = ::toDisplay,
         toSource = ::toSource,
         noteAt = { i -> markers.indexOfFirst { i in it }.takeIf { it >= 0 }?.let { hidden[it] } },
     )
@@ -114,6 +118,9 @@ private fun shownOriginal(script: BookScript, paragraph: Int, noteColor: Color):
 
 private fun shown(script: BookScript, paragraph: Int, asSent: Boolean, noteColor: Color) =
     if (asSent) shownAsSent(script, paragraph) else shownOriginal(script, paragraph, noteColor)
+
+/** What is visible while text is being held back: all before [end] in the book. [newest] is the last word to appear. */
+class Revealed(val end: Int, val newest: Sending?)
 
 /** The book, scrolling to keep the text being sent a third of the way down the screen. */
 @Composable
@@ -123,6 +130,8 @@ fun Reader(
     picked: Sending?,
     /** The search result to show. */
     found: Match?,
+    /** Null shows everything. */
+    revealed: Revealed?,
     onScrolledAway: () -> Unit, onPick: (Int) -> Unit, onPlayFrom: (Int) -> Unit, onNote: (Note) -> Unit,
 ) {
     val list = rememberLazyListState(sending?.paragraph ?: 0)
@@ -165,18 +174,22 @@ fun Reader(
     LazyColumn(Modifier.fillMaxSize(), list, padding) {
         itemsIndexed(script.paragraphs) { i, p ->
             val shown = remember(script, asSent, colors.primary) { shown(script, i, asSent, colors.primary) }
-            val here = sending?.takeIf { it.paragraph == i && !it.isBreak }
+            val here = (if (revealed == null) sending else revealed.newest)?.takeIf { it.paragraph == i && !it.isBreak }
+            val blankFrom = revealed?.takeIf { it.end < p.end }?.let { if (it.end <= p.start) 0 else shown.toDisplay(it.end) }
             val chosen = picked?.takeIf { it.paragraph == i }
             val match = found?.takeIf { foundIn == i }
-            val text = if (here == null && chosen == null && match == null) shown.text else buildAnnotatedString {
+            val text = if (here == null && chosen == null && match == null && blankFrom == null) shown.text else buildAnnotatedString {
                 append(shown.text)
                 match?.let(shown.range)?.let { addStyle(SpanStyle(background = colors.secondaryContainer, color = colors.onSecondaryContainer), it.first, it.last + 1) }
                 chosen?.let(shown.word)?.let {
                     addStyle(SpanStyle(background = colors.secondaryContainer, color = colors.onSecondaryContainer, textDecoration = TextDecoration.Underline), it.first, it.last + 1)
                 }
                 if (here != null) shown.word(here)?.let { addStyle(SpanStyle(background = colors.primaryContainer, color = colors.onPrimaryContainer), it.first, it.last + 1) }
-                if (here != null) shown.char(here)?.let { addStyle(SpanStyle(background = colors.primary, color = colors.onPrimary), it.first, it.last + 1) }
+                if (here != null && revealed == null) shown.char(here)?.let { addStyle(SpanStyle(background = colors.primary, color = colors.onPrimary), it.first, it.last + 1) }
+                // Still laid out, so nothing moves when it appears.
+                if (blankFrom != null && blankFrom < length) addStyle(SpanStyle(color = Color.Transparent, background = Color.Transparent, textDecoration = TextDecoration.None), blankFrom, length)
             }
+            val visibleTo by rememberUpdatedState(revealed?.end ?: Int.MAX_VALUE)
             var own by remember { mutableStateOf<TextLayoutResult?>(null) }
             if (i == current) LaunchedEffect(own) { own?.let { layout = i to it } }
             if (i == foundIn) LaunchedEffect(own) { own?.let { foundLayout = i to it } }
@@ -185,12 +198,12 @@ fun Reader(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).pointerInput(shown) {
                     detectTapGestures(
                         onTap = { at ->
-                            own?.getOffsetForPosition(at)?.let { offset ->
+                            own?.getOffsetForPosition(at)?.takeIf { shown.toSource(it) < visibleTo }?.let { offset ->
                                 val note = shown.noteAt(offset)
                                 if (note != null) openNote(note) else if (script.isEnabled(i)) pick(shown.toSource(offset))
                             }
                         },
-                        onLongPress = { at -> own?.let { playFrom(shown.toSource(it.getOffsetForPosition(at))) } },
+                        onLongPress = { at -> own?.let { shown.toSource(it.getOffsetForPosition(at)) }?.takeIf { it < visibleTo }?.let(playFrom) },
                     )
                 },
                 color = if (script.isEnabled(i)) colors.onSurface else colors.onSurface.copy(alpha = 0.4f),

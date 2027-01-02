@@ -98,7 +98,7 @@ class MorseEngine(private val context: Context, private val library: Library, pr
         @OptIn(FlowPreview::class)
         scope.launch {
             // Speed is left out: playback changes it continuously and setSpeed handles the rest.
-            combine(settings.flow, library.abbreviations, library.charMap) { s, a, c -> Triple(s.copy(wpm = 0.0, showAsSent = false, textSize = 0, voices = emptyMap(), voiceRate = 0.0, doubleTapMs = 0), a, c) }
+            combine(settings.flow, library.abbreviations, library.charMap) { s, a, c -> Triple(s.copy(wpm = 0.0, showAsSent = false, hideUnsent = false, recallWords = 0, textSize = 0, voices = emptyMap(), voiceRate = 0.0, doubleTapMs = 0), a, c) }
                 .distinctUntilChanged().drop(1).debounce(300).collect { rebuild() }
         }
         ContextCompat.registerReceiver(

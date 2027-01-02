@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8 (2027-01-02)
+
+- New: text can stay blank until it has been sent, so you can copy by ear first and then check. You can also have each
+  word wait for a few more. Turn on "Hide text until it is sent" in Settings. The idea comes from LongMorse.
+
 ## 0.7 (2027-01-02)
 
 - New: a passage is read aloud by a voice that speaks the book's language, and the app remembers one voice for each

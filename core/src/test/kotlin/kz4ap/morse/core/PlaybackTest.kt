@@ -39,6 +39,17 @@ class PlaybackTest {
     }
 
     @Test
+    fun countsWordsBackAcrossSkippedSections() {
+        val text = "One two.\n\nSkipped words.\n\nThree four five"
+        val a = text.indexOf("Skipped")
+        val b = text.indexOf("Three")
+        val s = script(text, sections = listOf(Section("a", 0, a), Section("b", a, b, skip = true), Section("c", b, text.length)))
+        val (p, i) = s.locate(text.indexOf("five") + 2)!!
+        fun back(n: Int) = s.wordBefore(p, i, n)?.let { (_, w) -> text.substring(w.srcStart, w.srcEnd) }
+        assertEquals(listOf("five", "four", "Three", "two.", "One", null), (0..5).map(::back))
+    }
+
+    @Test
     fun parisIsFiftyUnits() {
         assertEquals(50.0, items(script("PARIS")).sumOf { it.units }, 1e-9)
         assertEquals(60.0, 50 * 53.5 * Timing.unitSeconds(53.5), 1e-9)

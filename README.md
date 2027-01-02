@@ -6,7 +6,7 @@ as Morse at the speed you choose, highlights each word as it is sent, and rememb
 It is meant for people who already copy Morse by ear and want something longer to listen to. It does not
 teach the code.
 
-**[Download the latest version](https://github.com/PhysicsCowboy/kz4ap-morse-player/releases/latest)** (Android APK). [What changed in each version](CHANGELOG.md)
+**[Download the latest version](https://github.com/PhysicsCowboy/kz4ap-morse-player/releases/latest)** (Android APK), or see [what changed in each version](CHANGELOG.md).
 
 <img src="docs/images/original.png" width="270" alt="The player showing the book's original text, with the current word and letter highlighted"> <img src="docs/images/as-sent.png" width="270" alt="The same page as it is sent in Morse, in capitals and with some words abbreviated">
 
@@ -20,10 +20,10 @@ teach the code.
 - **Constant or rising speed.** The speed stays put unless you ask for a slow increase, such as 0.01 wpm every
   few minutes.
 - **Go back and hear it again.** The back button repeats the last few words. Double-tap it to have them read
-  aloud in a normal voice, in the book's own language, so you can check your copy without looking.
+  aloud, so you can check your copy without looking.
+- **Hide the text** until it has been sent, to practice copying by ear.
 - **Abbreviations.** Common words can be shortened the way operators do (AND to ES, YOU to U). You can edit the
-  list and set how often abbreviations are used, from never to always, or turn them off for a single book. The built-in
-  list is English, so they start off for books in other languages.
+  list and set how often it is used.
 - **Accents and symbols** are converted to characters that Morse has. That list can be edited too.
 - **Footnotes and endnotes** can be sent where they occur, marked with a short signal, or left out.
 - **Search** for any phrase and play from there.
@@ -43,22 +43,17 @@ app with Google.
 
 ## Using it
 
-1. Tap **Add book** and pick a file. Check the list of sections, then open the book.
-2. Set your speed in **Settings**. It starts at 20 wpm. Each time a word could be abbreviated,
-   there is a 50% chance that it is; you can change that too.
-   If you are newer to Morse, turn on **Farnsworth spacing**, and set the chance of abbreviating to 0.
-3. Press play.
+1. Tap **Add book** and pick a file.
+2. Set your speed in **Settings**. It starts at 20 wpm. If you are newer to Morse, turn on **Farnsworth spacing** and set
+   the chance of abbreviating to 0.
+3. Open the book and press play.
 
-While listening:
+A few things that are easy to miss:
 
-- **Back** and **Forward** move 40 characters, which you can change. On a headset, use "previous" and "next".
-- **Double-tap Back** to have the passage read aloud. Three or more quick taps go back that many times.
+- **Double-tap Back** to have the passage read aloud.
 - **Tap a word,** then **Play from here**, to jump to it.
 - **Tap [†]** to read a note that is not being sent.
-- **Original / As sent** switches between the book's own text and the text with abbreviations.
-- The **magnifying glass** searches the book.
-- The **list button** shows the book's details: its chapters, which of them to skip, its language, and whether to use
-  abbreviations. **Details** in the **⋮** menu beside a book opens the same page.
+- On a headset, "previous" and "next" go back and forward.
 
 If Morse sounds distorted at random moments over a Bluetooth headset, try turning off "HD audio" for that headset
 in Android's Bluetooth settings.
@@ -69,12 +64,13 @@ You need the Android SDK and a JDK. Android Studio includes both; to build from 
 `JAVA_HOME` at its `jbr` folder.
 
     ./gradlew :app:assembleRelease    # writes app/build/outputs/apk/release/app-release.apk
-    ./gradlew :core:test              # runs the tests; no phone needed
+    ./gradlew :core:test              # runs the tests
 
 An APK you build is signed with your own computer's debug key, so Android will not install it over the published one.
 Uninstalling that one first deletes its books and places.
 
-The code is in two parts: `core/` turns a book into Morse and has no Android code, and `app/` is the player.
+The code is in two parts: `core/` turns a book into Morse, and `app/` is the Android player built on it. `core/` uses
+nothing specific to Android, so its tests run on a computer.
 [docs/DESIGN.md](docs/DESIGN.md) explains how it works in detail.
 
 ## License

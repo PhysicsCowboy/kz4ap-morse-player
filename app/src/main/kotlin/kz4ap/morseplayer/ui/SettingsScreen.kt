@@ -90,6 +90,12 @@ fun SettingsScreen(app: MorseApp, onBack: () -> Unit, onAbbreviations: () -> Uni
             Heading("Sound and display")
             NumberRow("Tone", "Hz", s.toneHz.toDouble(), 200.0..1500.0, 0) { v -> set { it.copy(toneHz = v.toInt()) } }
             SliderRow("Rise and fall time", "%.1f ms".format(s.riseMs), s.riseMs, 1.0..10.0, 17) { v -> set { it.copy(riseMs = (v * 2).roundToInt() / 2.0) } }
+            SwitchRow(
+                "Hide text until it is sent", "Copy by ear, then check. To look ahead, pause or scroll, then tap Show text.", s.hideUnsent,
+            ) { v -> set { it.copy(hideUnsent = v) } }
+            if (s.hideUnsent) {
+                NumberRow("Words to wait", "before a word appears, to give you time to recall it", s.recallWords.toDouble(), 0.0..20.0, 0) { v -> set { it.copy(recallWords = v.toInt()) } }
+            }
             SliderRow("Text size", "${s.textSize}", s.textSize.toDouble(), 12.0..40.0, 27) { v -> set { it.copy(textSize = v.roundToInt()) } }
 
             Heading("About")

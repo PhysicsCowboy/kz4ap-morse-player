@@ -137,6 +137,17 @@ class BookScript(
             ?.let { it to 0 }
     }
 
+    /** The word [count] words before the one at [sentIndex], and its paragraph; null if the book has none that early. */
+    fun wordBefore(paragraph: Int, sentIndex: Int, count: Int): Pair<Int, Word>? {
+        var p = paragraph
+        var i = render(p).words.indexOfLast { it.sentStart <= sentIndex } - count
+        while (i < 0) {
+            p = previousPlayable(p - 1) ?: return null
+            i += render(p).words.size
+        }
+        return p to render(p).words[i]
+    }
+
     /** Start of the word being sent at [pos], in source offsets. */
     fun wordAt(pos: Int): Word? = locate(pos)?.let { (p, i) -> render(p).wordAt(i) }
 

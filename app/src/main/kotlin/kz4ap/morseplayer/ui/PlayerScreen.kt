@@ -85,6 +85,13 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var matches by remember(state.script) { mutableStateOf<List<Match>?>(null) }
     var matchAt by remember { mutableIntStateOf(0) }
+    // Shows text that is being held back, until the listener returns to the current word or presses play.
+    var peeking by remember { mutableStateOf(false) }
+    LaunchedEffect(state.playing) { if (state.playing && following) peeking = false }
+    val holding = settings.hideUnsent && !peeking && !finding
+    val revealed = remember(state.script, state.sending, holding, settings.recallWords) {
+        if (holding) revealed(state, settings.recallWords) else null
+    }
     val found = if (finding) matches?.getOrNull(matchAt) else null
     fun show(i: Int) {
         val script = state.script ?: return
@@ -92,6 +99,12 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
         matchAt = i.mod(list.size)
         picked = sendingAt(script, list[matchAt].start)
         following = false
+        peeking = true
+    }
+    fun follow() {
+        picked = null
+        peeking = false
+        following = true
     }
     val search by produceState<TextSearch?>(null, state.script, finding) {
         val script = state.script
@@ -109,8 +122,7 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
     BackHandler(finding) { finding = false }
     fun playFrom(pos: Int) {
         finding = false
-        picked = null
-        following = true
+        follow()
         app.engine.playFrom(pos)
     }
 
@@ -135,10 +147,10 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
         },
         bottomBar = {
             Controls(
-                state, settings.backChars, settings.forwardChars, following,
+                state, revealed, settings.backChars, settings.forwardChars, following,
                 onToggle = app.engine::toggle, onRewind = app.engine::back, onForward = app.engine::forward,
                 onSpeed = { app.engine.setSpeed(state.wpm + it) },
-                onFurthest = { following = true; app.engine.goTo(state.furthest) },
+                onFurthest = { follow(); app.engine.goTo(state.furthest) },
             )
         },
         topBar = if (!finding) null else ({
@@ -155,7 +167,7 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
         } else {
             Box(Modifier.fillMaxSize()) {
                 Reader(
-                    script, state.sending, settings.showAsSent, settings.textSize, padding, following, picked, found,
+                    script, state.sending, settings.showAsSent, settings.textSize, padding, following, picked, found, revealed,
                     onScrolledAway = { following = false },
                     // Tapping the same word again lets go of it.
                     onPick = { pos ->
@@ -172,7 +184,8 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
                     Modifier.align(Alignment.BottomCenter).padding(bottom = maxOf(padding.calculateBottomPadding(), keyboard) + 8.dp), Arrangement.spacedBy(8.dp),
                 ) {
                     picked?.let { ElevatedButton({ playFrom(it.srcStart) }) { Text("Play from here") } }
-                    if (!following) ElevatedButton({ picked = null; following = true }) { Text("Scroll to current word") }
+                    if (revealed != null && picked == null && (!following || !state.playing)) ElevatedButton({ peeking = true }) { Text("Show text") }
+                    if (!following) ElevatedButton({ follow() }) { Text("Scroll to current word") }
                 }
             }
         }
@@ -189,9 +202,19 @@ fun PlayerScreen(app: MorseApp, onBack: () -> Unit, onSettings: () -> Unit) {
     state.book?.takeIf { showDetails }?.let { book ->
         BookDetails(
             app, book.id, state.pos,
-            onGo = { showDetails = false; following = true; app.engine.goTo(it) }, onClose = { showDetails = false },
+            onGo = { showDetails = false; follow(); app.engine.goTo(it) }, onClose = { showDetails = false },
         )
     }
+}
+
+/** What to show of a book whose text is being held back. */
+private fun revealed(state: PlayerState, recallWords: Int): Revealed? {
+    val script = state.script ?: return null
+    // At the end of the book everything has been sent.
+    val at = state.sending ?: return null
+    val held = script.wordBefore(at.paragraph, at.sentIndex, recallWords)
+    val newest = script.wordBefore(at.paragraph, at.sentIndex, recallWords + 1)
+    return Revealed(held?.second?.srcStart ?: 0, newest?.let { (p, w) -> Sending(p, w.sentStart, w.srcStart, w.srcEnd, w, false) })
 }
 
 /** Finds text in the book. [count] is null until there is something to look for. */
@@ -230,7 +253,7 @@ private fun FindBar(query: String, count: Int?, at: Int, onQuery: (String) -> Un
 
 @Composable
 private fun Controls(
-    state: PlayerState, backChars: Int, forwardChars: Int, following: Boolean,
+    state: PlayerState, revealed: Revealed?, backChars: Int, forwardChars: Int, following: Boolean,
     onToggle: () -> Unit, onRewind: () -> Unit, onForward: () -> Unit,
     onSpeed: (Double) -> Unit, onFurthest: () -> Unit,
 ) {
@@ -239,7 +262,7 @@ private fun Controls(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            NowSending(state)
+            NowSending(state, revealed)
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
                 FilledTonalIconButton(onRewind, Modifier.size(72.dp)) {
                     Icon(painterResource(R.drawable.ic_back), "Back $backChars characters", Modifier.size(36.dp))
@@ -267,10 +290,10 @@ private fun Controls(
     }
 }
 
-/** The word on the air, with the current character picked out. */
+/** The word on the air, with the current character picked out, or the last one to appear if text is being held back. */
 @Composable
-private fun NowSending(state: PlayerState) {
-    val sending = state.sending
+private fun NowSending(state: PlayerState, revealed: Revealed?) {
+    val sending = if (revealed == null) state.sending else revealed.newest
     val script = state.script
     val highlight = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
     val text = buildAnnotatedString {
@@ -282,7 +305,7 @@ private fun NowSending(state: PlayerState) {
             else -> {
                 append(script.render(sending.paragraph).sent, word.sentStart, word.sentEnd)
                 val i = sending.sentIndex - word.sentStart
-                if (i in 0 until length) addStyle(highlight, i, i + 1)
+                if (revealed == null && i in 0 until length) addStyle(highlight, i, i + 1)
             }
         }
     }

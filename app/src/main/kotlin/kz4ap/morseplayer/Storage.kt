@@ -75,6 +75,10 @@ data class Settings(
     val markCitations: Boolean = false,
     val noteMark: String = "FN",
     val showAsSent: Boolean = false,
+    /** Keep text blank until it has been sent, for those who want to copy by ear first. */
+    val hideUnsent: Boolean = false,
+    /** With [hideUnsent], how many more words are sent before a word appears. */
+    val recallWords: Int = 0,
     val textSize: Int = 20,
 ) {
     val sendNotes: Set<NoteKind>

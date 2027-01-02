@@ -192,6 +192,18 @@ language. Without a choice, the phone's default voice is used if it speaks the l
 default for that language. If there is none, a message says so. The choices apply to this app only; the
 engine is whichever one the phone uses.
 
+## Holding back the text
+
+"Hide text until it is sent" holds back what has not been heard. A word appears when the word after it begins,
+or `n` words later than that if "Words to wait" is `n`. The wait is counted in words, not seconds, so that it means the
+same at any speed (**heuristic**). Everything before the first word held back is shown and works as usual; everything after
+it is laid out but transparent, so nothing moves when it appears, and it ignores taps. Going back hides the
+passage again.
+
+A search shows all the text, because a result needs its surroundings. "Show text" does the same. It is offered only while
+paused or scrolled away, and lasts until play is pressed or the listener returns to the current word. A screen reader can
+still read the transparent text.
+
 ## Search
 
 Search looks in the original text, not the text as sent. Capitals, accents, line breaks, and the style of quotes and
